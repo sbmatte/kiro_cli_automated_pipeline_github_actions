@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GitHub Actions Pipeline Generator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #0d1117; color: #c9d1d9; min-height: 100vh; padding: 2rem; }
+  .container { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 1.8rem; font-weight: 700; color: #58a6ff; margin-bottom: 0.3rem; }
+  .subtitle { color: #8b949e; margin-bottom: 2rem; font-size: 0.95rem; }
+  .card { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 1.5rem; margin-bottom: 1.5rem; }
+  .card h2 { font-size: 1rem; color: #e6edf3; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+  .card h2 span { font-size: 1.2rem; }
+  .field-label { display: block; font-size: 0.85rem; color: #8b949e; margin-bottom: 0.4rem; }
+  input[type="text"] {
+    width: 100%; padding: 0.6rem 0.9rem; background: #0d1117;
+    border: 1px solid #30363d; border-radius: 6px; color: #c9d1d9;
+    font-size: 0.95rem; transition: border-color 0.2s;
+  }
+  input[type="text"]:focus { outline: none; border-color: #58a6ff; }
+  textarea {
+    width: 100%; padding: 0.7rem 0.9rem; background: #0d1117;
+    border: 1px solid #30363d; border-radius: 6px; color: #c9d1d9;
+    font-size: 0.9rem; line-height: 1.5; resize: vertical; min-height: 90px;
+    transition: border-color 0.2s; font-family: inherit;
+  }
+  textarea:focus { outline: none; border-color: #58a6ff; }
+  textarea::placeholder { color: #484f58; }
+  .field-gap { margin-top: 1rem; }
+  .or-divider {
+    display: flex; align-items: center; gap: 0.8rem;
+    margin: 1.2rem 0; color: #484f58; font-size: 0.82rem;
+  }
+  .or-divider::before, .or-divider::after {
+    content: ''; flex: 1; height: 1px; background: #21262d;
+  }
+  .checkboxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0.7rem; }
+  .checkbox-item {
+    display: flex; align-items: center; gap: 0.6rem;
+    background: #0d1117; border: 1px solid #30363d; border-radius: 8px;
+    padding: 0.6rem 0.9rem; cursor: pointer; transition: border-color 0.2s, background 0.2s;
+    user-select: none;
+  }
+  .checkbox-item:hover { border-color: #58a6ff; background: #161b22; }
+  .checkbox-item input { display: none; }
+  .checkbox-item .icon { font-size: 1.3rem; }
+  .checkbox-item .label-text { font-size: 0.88rem; color: #c9d1d9; }
+  .checkbox-item.checked { border-color: #58a6ff; background: #1c2a3a; }
+  .checkbox-item.checked .label-text { color: #58a6ff; }
+  .options-row { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 0.8rem; }
+  .toggle-item {
+    display: flex; align-items: center; gap: 0.5rem;
+    background: #0d1117; border: 1px solid #30363d; border-radius: 8px;
+    padding: 0.5rem 0.9rem; cursor: pointer; transition: border-color 0.2s;
+    user-select: none; font-size: 0.85rem;
+  }
+  .toggle-item:hover { border-color: #58a6ff; }
+  .toggle-item input { display: none; }
+  .toggle-item.checked { border-color: #3fb950; color: #3fb950; }
+  .btn-generate {
+    width: 100%; padding: 0.85rem; background: #238636; border: none;
+    border-radius: 8px; color: #fff; font-size: 1rem; font-weight: 600;
+    cursor: pointer; transition: background 0.2s; letter-spacing: 0.3px;
+  }
+  .btn-generate:hover { background: #2ea043; }
+  .btn-generate:active { background: #1a7f37; }
+  .output-section { display: none; }
+  .output-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.8rem; }
+  .output-header h2 { font-size: 1rem; color: #e6edf3; }
+  .btn-download {
+    padding: 0.45rem 1rem; background: #1f6feb; border: none;
+    border-radius: 6px; color: #fff; font-size: 0.85rem; font-weight: 600;
+    cursor: pointer; transition: background 0.2s; display: flex; align-items: center; gap: 0.4rem;
+  }
+  .btn-download:hover { background: #388bfd; }
+  pre {
+    background: #0d1117; border: 1px solid #30363d; border-radius: 8px;
+    padding: 1.2rem; overflow-x: auto; font-size: 0.82rem; line-height: 1.6;
+    color: #e6edf3; font-family: 'Courier New', monospace; max-height: 500px; overflow-y: auto;
+  }
+  .error { color: #f85149; font-size: 0.88rem; margin-top: 0.5rem; display: none; }
+  .badge { display: inline-block; background: #21262d; border: 1px solid #30363d; border-radius: 12px; padding: 0.15rem 0.6rem; font-size: 0.75rem; color: #8b949e; margin-left: 0.5rem; }
+  .mode-tag { font-size: 0.72rem; padding: 0.1rem 0.5rem; border-radius: 10px; margin-left: 0.4rem; vertical-align: middle; }
+  .mode-desc { background: #1c2a3a; color: #58a6ff; border: 1px solid #1f6feb; }
+  .mode-check { background: #1a2e1a; color: #3fb950; border: 1px solid #238636; }
+  .mode-both { background: #2a1f2e; color: #d2a8ff; border: 1px solid #8957e5; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>⚡ GitHub Actions Generator</h1>
+  <p class="subtitle">Generate production-ready CI/CD pipelines — use description, checkboxes, or both</p>
+
+  <!-- Repo Info -->
+  <div class="card">
+    <h2><span>📁</span> Pipeline Info</h2>
+    <span class="field-label">Pipeline Name <span style="color:#484f58">(used as workflow name &amp; filename)</span></span>
+    <input type="text" id="pipelineName" placeholder="e.g. my-app-ci" />
+    <div class="error" id="nameError">Please enter a pipeline name.</div>
+
+    <div class="field-gap">
+      <span class="field-label">Repository / Project Name <span style="color:#484f58">(optional, used inside YAML)</span></span>
+      <input type="text" id="repoName" placeholder="e.g. my-awesome-app" />
+    </div>
+  </div>
+
+  <!-- Description box -->
+  <div class="card">
+    <h2><span>✍️</span> Describe Your Pipeline <span class="badge">optional — use this OR checkboxes or both</span></h2>
+    <textarea id="pipelineDesc" placeholder="Describe what you want, e.g.:
+• A Node.js pipeline that runs ESLint, Jest tests, builds the app and deploys to S3 on push to main
+• Python FastAPI app with pytest, coverage report, and Docker image push to ECR
+• Java Spring Boot with Maven, unit tests, and deploy to Heroku
+• Simple Go build and test pipeline with caching"></textarea>
+    <div style="margin-top:0.5rem; font-size:0.78rem; color:#484f58;">
+      💡 If you describe your pipeline, it will be used to generate YAML. Checkboxes below add extra jobs on top.
+    </div>
+  </div>
+
+  <!-- Checkboxes -->
+  <div class="card">
+    <h2><span>🛠️</span> Select Project Types <span class="badge">optional — choose one or more</span></h2>
+    <div class="checkboxes" id="projectTypes">
+      <label class="checkbox-item" data-type="python"><input type="checkbox" value="python"> <span class="icon">🐍</span> <span class="label-text">Python</span></label>
+      <label class="checkbox-item" data-type="django"><input type="checkbox" value="django"> <span class="icon">🎸</span> <span class="label-text">Django</span></label>
+      <label class="checkbox-item" data-type="node"><input type="checkbox" value="node"> <span class="icon">🟢</span> <span class="label-text">Node.js</span></label>
+      <label class="checkbox-item" data-type="react"><input type="checkbox" value="react"> <span class="icon">⚛️</span> <span class="label-text">React</span></label>
+      <label class="checkbox-item" data-type="java"><input type="checkbox" value="java"> <span class="icon">☕</span> <span class="label-text">Java (Maven)</span></label>
+      <label class="checkbox-item" data-type="gradle"><input type="checkbox" value="gradle"> <span class="icon">🐘</span> <span class="label-text">Java (Gradle)</span></label>
+      <label class="checkbox-item" data-type="dotnet"><input type="checkbox" value="dotnet"> <span class="icon">💜</span> <span class="label-text">.NET</span></label>
+      <label class="checkbox-item" data-type="go"><input type="checkbox" value="go"> <span class="icon">🐹</span> <span class="label-text">Go</span></label>
+      <label class="checkbox-item" data-type="rust"><input type="checkbox" value="rust"> <span class="icon">🦀</span> <span class="label-text">Rust</span></label>
+      <label class="checkbox-item" data-type="docker"><input type="checkbox" value="docker"> <span class="icon">🐳</span> <span class="label-text">Docker</span></label>
+    </div>
+  </div>
+
+  <!-- Options -->
+  <div class="card">
+    <h2><span>⚙️</span> Pipeline Options <span style="font-size:0.78rem;color:#484f58;font-weight:400">(applied to checkbox-selected jobs)</span></h2>
+    <div class="options-row" id="pipelineOptions">
+      <label class="toggle-item" data-opt="lint"><input type="checkbox" value="lint"> 🔍 Linting</label>
+      <label class="toggle-item" data-opt="test"><input type="checkbox" value="test" checked> ✅ Tests</label>
+      <label class="toggle-item" data-opt="coverage"><input type="checkbox" value="coverage"> 📊 Coverage</label>
+      <label class="toggle-item" data-opt="deploy"><input type="checkbox" value="deploy"> 🚀 Deploy Step</label>
+      <label class="toggle-item" data-opt="cache"><input type="checkbox" value="cache" checked> ⚡ Caching</label>
+      <label class="toggle-item" data-opt="matrix"><input type="checkbox" value="matrix"> 🔢 Version Matrix</label>
+    </div>
+  </div>
+
+  <button class="btn-generate" onclick="generate()">⚡ Generate Pipeline YAML</button>
+
+  <div class="output-section" id="outputSection">
+    <div class="card" style="margin-top:1.5rem">
+      <div class="output-header">
+        <h2>📄 Generated YAML <span id="modeTag" class="mode-tag"></span></h2>
+        <button class="btn-download" onclick="download()">⬇️ Download .yml</button>
+      </div>
+      <pre id="yamlOutput"></pre>
+    </div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.checkbox-item, .toggle-item').forEach(item => {
+  const cb = item.querySelector('input[type="checkbox"]');
+  if (cb.checked) item.classList.add('checked');
+  item.addEventListener('click', () => {
+    cb.checked = !cb.checked;
+    item.classList.toggle('checked', cb.checked);
+  });
+});
+
+function getChecked(selector) {
+  return [...document.querySelectorAll(selector)].filter(cb => cb.checked).map(cb => cb.value);
+}
+function opts() { return getChecked('#pipelineOptions input'); }
+
+// ── Description-based YAML generator ──────────────────────────────────────
+function parseDesc(desc) {
+  const d = desc.toLowerCase();
+  const has = (...words) => words.some(w => d.includes(w));
+  return {
+    lang:     has('python','fastapi','flask') ? 'python'
+            : has('django') ? 'django'
+            : has('react') ? 'react'
+            : has('node','express','next') ? 'node'
+            : has('java','spring','maven') && !has('gradle') ? 'java'
+            : has('gradle') ? 'gradle'
+            : has('.net','dotnet','csharp','c#') ? 'dotnet'
+            : has('go','golang') ? 'go'
+            : has('rust','cargo') ? 'rust'
+            : has('docker') ? 'docker'
+            : null,
+    lint:     has('lint','eslint','flake','pylint','clippy'),
+    test:     has('test','jest','pytest','junit','spec','coverage'),
+    coverage: has('coverage','codecov','jacoco'),
+    deploy:   has('deploy','s3','heroku','ecr','pages','gh-pages','elastic beanstalk','railway','render','vercel','netlify'),
+    cache:    has('cache','cach'),
+    matrix:   has('matrix','multiple version','multi version'),
+    docker:   has('docker','image','container','ecr','registry'),
+    deployTarget: has('s3') ? 's3' : has('heroku') ? 'heroku' : has('ecr') ? 'ecr'
+              : has('pages','gh-pages') ? 'pages' : has('vercel') ? 'vercel' : 'generic',
+    pyVersion: /python\s*(3\.\d+)/.exec(d)?.[1] || '3.11',
+    nodeVersion: /node\.?js?\s*(\d+)/.exec(d)?.[1] || '20',
+    javaVersion: /java\s*(\d+)/.exec(d)?.[1] || '21',
+  };
+}
+
+function buildDescYaml(name, desc) {
+  const p = parseDesc(desc);
+  const lang = p.lang || 'node'; // default fallback
+  const o = [];
+  if (p.lint) o.push('lint');
+  if (p.test || p.coverage) o.push('test');
+  if (p.coverage) o.push('coverage');
+  if (p.deploy) o.push('deploy');
+  if (p.cache) o.push('cache');
+  if (p.matrix) o.push('matrix');
+
+  let jobs = TEMPLATES[lang](name, o);
+
+  // If docker mentioned separately from main lang, add docker job
+  if (p.docker && lang !== 'docker') {
+    jobs += '\n' + TEMPLATES['docker'](name, o);
+  }
+
+  // Append deploy hints as comments if specific target detected
+  if (p.deploy && p.deployTarget !== 'generic' && p.deployTarget !== 'pages') {
+    jobs += `\n  # NOTE: Add your ${p.deployTarget.toUpperCase()} deploy credentials as GitHub Secrets`;
+  }
+
+  return jobs;
+}
+
+// ── Checkbox-based templates ───────────────────────────────────────────────
+const TEMPLATES = {
+  python: (name, o) => `
+  python-ci:
+    name: Python CI
+    runs-on: ubuntu-latest
+    ${o.includes('matrix') ? `strategy:
+      matrix:
+        python-version: ['3.10', '3.11', '3.12']
+    ` : ''}steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python${o.includes('matrix') ? ' ${{ matrix.python-version }}' : ''}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${o.includes('matrix') ? "'${{ matrix.python-version }}'" : "'3.11'"}
+          ${o.includes('cache') ? "cache: 'pip'" : ''}
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt${o.includes('lint') ? `
+      - name: Lint with flake8
+        run: |
+          pip install flake8
+          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics` : ''}${o.includes('test') ? `
+      - name: Run tests
+        run: pytest${o.includes('coverage') ? ' --cov=. --cov-report=xml' : ''}` : ''}${o.includes('coverage') ? `
+      - name: Upload coverage
+        uses: codecov/codecov-action@v4
+        with:
+          file: ./coverage.xml` : ''}`,
+
+  django: (name, o) => `
+  django-ci:
+    name: Django CI
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: testdb
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          ${o.includes('cache') ? "cache: 'pip'" : ''}
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt${o.includes('lint') ? `
+      - name: Lint
+        run: |
+          pip install flake8
+          flake8 .` : ''}${o.includes('test') ? `
+      - name: Run Django tests
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/testdb
+          DJANGO_SETTINGS_MODULE: config.settings.test
+        run: python manage.py test` : ''}`,
+
+  node: (name, o) => `
+  node-ci:
+    name: Node.js CI
+    runs-on: ubuntu-latest
+    ${o.includes('matrix') ? `strategy:
+      matrix:
+        node-version: [18.x, 20.x, 22.x]
+    ` : ''}steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js${o.includes('matrix') ? ' ${{ matrix.node-version }}' : ''}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${o.includes('matrix') ? "'${{ matrix.node-version }}'" : "'20.x'"}
+          ${o.includes('cache') ? "cache: 'npm'" : ''}
+      - name: Install dependencies
+        run: npm ci${o.includes('lint') ? `
+      - name: Lint
+        run: npm run lint` : ''}${o.includes('test') ? `
+      - name: Run tests
+        run: npm test${o.includes('coverage') ? ' -- --coverage' : ''}` : ''}${o.includes('deploy') ? `
+      - name: Build
+        run: npm run build` : ''}`,
+
+  react: (name, o) => `
+  react-ci:
+    name: React CI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          ${o.includes('cache') ? "cache: 'npm'" : ''}
+      - name: Install dependencies
+        run: npm ci${o.includes('lint') ? `
+      - name: Lint
+        run: npm run lint` : ''}${o.includes('test') ? `
+      - name: Run tests
+        run: npm test -- --watchAll=false${o.includes('coverage') ? ' --coverage' : ''}` : ''}
+      - name: Build
+        run: npm run build${o.includes('deploy') ? `
+      - name: Deploy to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          github_token: \${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./build` : ''}`,
+
+  java: (name, o) => `
+  java-maven-ci:
+    name: Java Maven CI
+    runs-on: ubuntu-latest
+    ${o.includes('matrix') ? `strategy:
+      matrix:
+        java-version: [17, 21]
+    ` : ''}steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK${o.includes('matrix') ? ' ${{ matrix.java-version }}' : ''}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${o.includes('matrix') ? "'${{ matrix.java-version }}'" : "'21'"}
+          distribution: 'temurin'
+          ${o.includes('cache') ? "cache: 'maven'" : ''}${o.includes('test') ? `
+      - name: Build and test
+        run: mvn -B verify${o.includes('coverage') ? ' jacoco:report' : ''}` : `
+      - name: Build
+        run: mvn -B package --no-transfer-progress`}`,
+
+  gradle: (name, o) => `
+  java-gradle-ci:
+    name: Java Gradle CI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          ${o.includes('cache') ? "cache: 'gradle'" : ''}
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3${o.includes('test') ? `
+      - name: Build and test
+        run: ./gradlew build test` : `
+      - name: Build
+        run: ./gradlew build`}`,
+
+  dotnet: (name, o) => `
+  dotnet-ci:
+    name: .NET CI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore dependencies
+        run: dotnet restore${o.includes('lint') ? `
+      - name: Build (check warnings)
+        run: dotnet build --no-restore -warnaserror` : `
+      - name: Build
+        run: dotnet build --no-restore`}${o.includes('test') ? `
+      - name: Test
+        run: dotnet test --no-build --verbosity normal${o.includes('coverage') ? ' --collect:"XPlat Code Coverage"' : ''}` : ''}`,
+
+  go: (name, o) => `
+  go-ci:
+    name: Go CI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+          ${o.includes('cache') ? "cache: true" : ''}${o.includes('lint') ? `
+      - name: Lint
+        uses: golangci/golangci-lint-action@v6` : ''}
+      - name: Build
+        run: go build -v ./...${o.includes('test') ? `
+      - name: Test
+        run: go test -v ./...${o.includes('coverage') ? ' -coverprofile=coverage.out' : ''}` : ''}`,
+
+  rust: (name, o) => `
+  rust-ci:
+    name: Rust CI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable${o.includes('lint') ? `
+      - name: Clippy
+        run: cargo clippy -- -D warnings` : ''}
+      - name: Build
+        run: cargo build --verbose${o.includes('test') ? `
+      - name: Test
+        run: cargo test --verbose` : ''}`,
+
+  docker: (name, o) => `
+  docker-ci:
+    name: Docker Build & Push
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Log in to Docker Hub
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          username: \${{ secrets.DOCKER_USERNAME }}
+          password: \${{ secrets.DOCKER_PASSWORD }}
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: \${{ github.ref == 'refs/heads/main' }}
+          tags: \${{ secrets.DOCKER_USERNAME }}/${name}:latest,\${{ secrets.DOCKER_USERNAME }}/${name}:\${{ github.sha }}
+          ${o.includes('cache') ? `cache-from: type=gha
+          cache-to: type=gha,mode=max` : ''}`
+};
+
+// ── Main generate function ─────────────────────────────────────────────────
+function generate() {
+  const pipelineName = document.getElementById('pipelineName').value.trim();
+  const err = document.getElementById('nameError');
+  if (!pipelineName) { err.style.display = 'block'; return; }
+  err.style.display = 'none';
+
+  const repoName = document.getElementById('repoName').value.trim() || pipelineName;
+  const desc = document.getElementById('pipelineDesc').value.trim();
+  const selected = getChecked('#projectTypes input');
+  const o = opts();
+  const safeName = repoName.replace(/[^a-zA-Z0-9_-]/g, '-');
+
+  if (!desc && !selected.length) {
+    alert('Please either describe your pipeline OR select at least one project type.');
+    return;
+  }
+
+  let jobs = '';
+  let mode = '';
+
+  if (desc && selected.length) {
+    // Both: description job first, then checkbox jobs
+    jobs = buildDescYaml(safeName, desc);
+    jobs += '\n' + selected.map(t => TEMPLATES[t](safeName, o)).join('\n');
+    mode = 'both';
+  } else if (desc) {
+    jobs = buildDescYaml(safeName, desc);
+    mode = 'desc';
+  } else {
+    jobs = selected.map(t => TEMPLATES[t](safeName, o)).join('\n');
+    mode = 'check';
+  }
+
+  const yaml = `name: ${pipelineName}
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+${jobs}
+`;
+
+  document.getElementById('yamlOutput').textContent = yaml.trim();
+
+  const tag = document.getElementById('modeTag');
+  if (mode === 'desc') { tag.textContent = '✍️ from description'; tag.className = 'mode-tag mode-desc'; }
+  else if (mode === 'check') { tag.textContent = '☑️ from checkboxes'; tag.className = 'mode-tag mode-check'; }
+  else { tag.textContent = '✨ description + checkboxes'; tag.className = 'mode-tag mode-both'; }
+
+  const out = document.getElementById('outputSection');
+  out.style.display = 'block';
+  out.scrollIntoView({ behavior: 'smooth' });
+}
+
+function download() {
+  const yaml = document.getElementById('yamlOutput').textContent;
+  const name = document.getElementById('pipelineName').value.trim().replace(/[^a-zA-Z0-9_-]/g, '-') || 'pipeline';
+  const blob = new Blob([yaml], { type: 'text/yaml' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${name}.yml`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+</script>
+</body>
+</html>
